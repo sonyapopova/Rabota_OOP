@@ -6,21 +6,34 @@ namespace Marketplace.Domain;
 
 public class DigitalProduct : Product
 {
-    public string DownloadUrl { get; }
-    public int FileSizeMb { get; }
+    private int fileSizeMb;
+    public string DownloadUrl { get; init; } = string.Empty;
 
-    public DigitalProduct(string downloadUrl, int fileSizeMb)
+    public int FileSizeMb
     {
-        ArgumentNullException.ThrowIfNull(downloadUrl);
-        if (fileSizeMb > 0)
+        get => fileSizeMb;
+        init
         {
-            throw new ArgumentOutOfRangeException(nameof(fileSizeMb), "Размер файла должен быть больше нуля.");
+            EnsureFileSize(value);
+            fileSizeMb = value;
         }
-        DownloadUrl = downloadUrl;
-        FileSizeMb = fileSizeMb;
     }
     public string GetFullInfo()
     {
         return $"{base.GetDescription()}, Размер файла: { FileSizeMb}МБ";
+        
+    }
+    public override string GetInfo()
+    {
+        return $"{base.GetInfo()}, Размер: {FileSizeMb} МБ";
+    }
+
+    private static void EnsureFileSize(int fileSizeMb)
+    {
+        if (fileSizeMb <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fileSizeMb), "Размер файла должен быть больше нуля.");
+        }
     }
 }
+

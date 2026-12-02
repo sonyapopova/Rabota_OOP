@@ -8,7 +8,7 @@ public class Product
 
     private static int nextId;
     private readonly DateTime createdAt;
-    private int price;
+    private decimal price;
     private string article = string.Empty;
     public static int CreatedCount => nextId;
     public static readonly DateTime CatalogStartedAt;
@@ -31,7 +31,7 @@ public class Product
         }
     }
 
-    public int Price
+    public decimal Price
     {
         get => price;
         set
@@ -74,9 +74,12 @@ public class Product
         createdAt = DateTime.Now;
     }
 
-    public string GetInfo() => GetInfo(true);
+    public virtual string GetInfo()
+    {
+        return $"#{Id} {Title} — {Price} руб.";
+    }
 
-    public string GetInfo(bool includeIntProperty)
+    public virtual string GetInfo(bool includeIntProperty)
     {
         string info = $"Название: {Title}, Артикул: {Article}";
 
