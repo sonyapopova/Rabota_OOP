@@ -2,21 +2,23 @@ namespace Marketplace.Domain;
 
 public class PhysicalProduct : Product
 {
-    public double WeightKg { get; }
-    public string? WarehouseCode { get; set; }
+    private double weightKg;
 
-    public PhysicalProduct(double weightKg, string? warehouseCode) : base()
+    public string WarehouseCode { get; init; } = string.Empty;
+
+    public double WeightKg
     {
-        EnsureWeight(weightKg);
-        WeightKg = weightKg;
-        WarehouseCode = warehouseCode;
+        get => weightKg;
+        init
+        {
+            EnsureWeight(value);
+            weightKg = value;
+        }
     }
 
-    public string DeliveryInfo => WarehouseCode ?? "Склад не назначен";
-
-    public string GetFullInfo()
+    public override string GetInfo()
     {
-        return $"{base.GetDescription()}. \n Вес: {WeightKg} кг. \n Склад: {DeliveryInfo}.";
+        return $"{base.GetInfo()}, Вес: {WeightKg} кг, Склад: {WarehouseCode}";
     }
 
     private static void EnsureWeight(double weightKg)
@@ -24,7 +26,7 @@ public class PhysicalProduct : Product
         if (weightKg <= 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(weightKg), 
+                nameof(weightKg),
                 "Вес товара должен быть больше нуля.");
         }
     }
