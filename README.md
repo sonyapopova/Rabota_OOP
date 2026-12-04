@@ -1,6 +1,6 @@
 # Rabota_OOP
 
-## Занятие 6. Null, псевдонимы типов и наследование
+## Занятие 7. Преобразования типов, виртуализация и наследование
 
 ## Учебная группа 251-337
 
@@ -12,15 +12,16 @@
 
 #### Проект
 
-Мы продолжаем проект маркетплейса (занятия 2–5). Каталог, свойства, статические члены и денежные суммы уже готовы. На этом занятии добавляем nullable-данные, наследование и удобные имена типов.
+Мы продолжаем проект маркетплейса (занятия 2–6). Каталог, свойства, статические счётчики и nullable-данные готовы. На этом занятии добавляем виртуальный метод, переопределение, скрытие и хранилище товаров разных типов.
 
 **Правила проекта:**
 
 1. Один тип — один файл; пространства имён `Marketplace.Domain` и `Marketplace.Services`.
-2. Названия типов из занятий 2–5 не меняются: `Product`, `CustomerProfile`, `Cart`, `CartItem`, `CheckoutService`, `PriceRules`, `Money`.
-3. Новые типы: `DigitalProduct`, `PhysicalProduct`, `PremiumCustomer`, `ContactRules`, `OrderService`.
-4. Nullable-свойства помечайте `?`; обязательные — оставляйте без `?` и проверяйте null guard.
-5. В проекте включите nullable-контекст: `<Nullable>enable</Nullable>`.
+2. Названия типов из занятий 2–6 не меняются: `Product`, `DigitalProduct`, `PhysicalProduct`, `CustomerProfile`, `PremiumCustomer`, `Cart`, `CartItem`, `CheckoutService`, `PriceRules`, `Money`, `OrderService`.
+3. Новые типы: `PromoProduct`, `GiftCard`, `ProductStorage`, `ProductTypeAnalyzer`, `ProductInfoService`.
+4. `Product.GetInfo()` становится `virtual`; наследники переопределяют его через `override` и вызывают `base.GetInfo()`.
+5. Хранилище использует массив `Product[]`, а не коллекции из будущих занятий.
+6. В коде не должно быть проверок типа там, где достаточно полиморфного вызова; исключение — подсчёт статистики.
 
 #### Распределение задач по участникам
 
@@ -28,18 +29,14 @@
 
 **Требуется:**
 
-1. В `Product` добавьте:
-   - псевдоним `using ProductId = System.Int32;`;
-   - свойство `Id` типа `ProductId`;
-   - nullable-свойство `Description`;
-   - метод `GetDescription()`, возвращающий описание или `"описание не указано"`.
-2. Создайте `DigitalProduct : Product`:
-   - свойства `DownloadUrl` и `FileSizeMb`;
-   - конструктор с null guard для `DownloadUrl` и проверкой размера файла;
-   - метод `GetFullInfo()`, который вызывает `base.GetDescription()`.
-3. Сохраните статический счётчик `Id` и `required Title` из занятия 5.
+1. В `Product` сохраните из занятия 6 идентификатор, обязательное `Title`, nullable-описание и цену.
+2. Объявите `GetInfo()` виртуальным: `"#Id Title — Price руб."`.
+3. Создайте `DigitalProduct : Product` со свойствами `DownloadUrl` и `FileSizeMb`.
+4. Переопределите `GetInfo()` и вызовите `base.GetInfo()`.
+5. Добавьте приватный метод `EnsureFileSize` с проверкой размера файла.
 
 ```csharp
+// Файл: Product.cs
 using ProductId = System.Int32;
 
 namespace Marketplace.Domain;
@@ -47,89 +44,96 @@ namespace Marketplace.Domain;
 public class Product
 {
     private static int nextId;
+    public const int MaxPrice = 1_000_000;
     public ProductId Id { get; }
     public required string Title { get; init; }
     public string? Description { get; set; }
+    public decimal Price { get; init; }
 
     public Product()
     {
-        //TODO: ⚠️ Id = ++nextId; ⚠️
+        //TODO: ⚠️ Присвойте Id очередное значение счётчика ⚠️
     }
 
-    public string GetDescription()
+    public virtual string GetInfo()
     {
-        //TODO: ⚠️ Description ?? "описание не указано" ⚠️
+        //TODO: ⚠️ Соберите строку из Id, Title и Price ⚠️
         return string.Empty;
     }
 }
 ```
 
 ```csharp
+// Файл: DigitalProduct.cs
 namespace Marketplace.Domain;
 
 public class DigitalProduct : Product
 {
-    public string DownloadUrl { get; }
-    public int FileSizeMb { get; }
+    private int fileSizeMb;
+    public string DownloadUrl { get; init; } = string.Empty;
 
-    public DigitalProduct(string downloadUrl, int fileSizeMb)
+    public int FileSizeMb
     {
-        //TODO: ⚠️ ArgumentNullException.ThrowIfNull(downloadUrl); ⚠️
-        //TODO: ⚠️ Проверка fileSizeMb > 0 ⚠️
-        DownloadUrl = downloadUrl;
-        FileSizeMb = fileSizeMb;
+        get => fileSizeMb;
+        init
+        {
+            //TODO: ⚠️ EnsureFileSize(value); затем присвойте fileSizeMb ⚠️
+            fileSizeMb = value;
+        }
     }
 
-    public string GetFullInfo()
+    public override string GetInfo()
     {
-        //TODO: ⚠️ base.GetDescription() + размер файла ⚠️
+        //TODO: ⚠️ base.GetInfo() + размер файла ⚠️
         return string.Empty;
     }
+
+    //TODO: ⚠️ private static void EnsureFileSize(int fileSizeMb) ⚠️
 }
 ```
 
 **Проверьте:**
 
-1. `new DigitalProduct("url", 12) { Title = "Книга", Description = null }` компилируется.
-2. `new DigitalProduct(null!, 12) { Title = "Книга" }` проходит компиляцию, но выбрасывает `ArgumentNullException`.
-3. `GetDescription()` возвращает `"описание не указано"` при `Description == null`.
-4. `GetFullInfo()` содержит описание базового класса.
-5. `Id` унаследованного товара увеличивает общий `Product.CreatedCount`.
+1. `new DigitalProduct { Title = "Учебник", Price = 990m, FileSizeMb = 12 }` компилируется.
+2. Через ссылку `Product` для цифрового товара вызывается версия `DigitalProduct`.
+3. Строка содержит и общую часть, и размер файла.
+4. `new DigitalProduct { Title = "Тест", FileSizeMb = 0 }` не проходит проверку размера.
+5. `Id` цифрового товара увеличивает общий счётчик `nextId`.
 
-##### Участник 2 — наследник `PhysicalProduct`
+##### Участник 2 — `PhysicalProduct` и скрытие в `PromoProduct`
 
 **Требуется:**
 
-1. `PhysicalProduct : Product` со свойствами:
-   - `WeightKg` (`double`);
-   - `WarehouseCode` (`string?`).
-2. Конструктор с явным вызовом `: base()`:
-   - null guard не нужен, но вес проверяется приватным методом;
-   - `WarehouseCode` может быть `null`.
-3. Вычисляемое свойство `DeliveryInfo => WarehouseCode ?? "склад не назначен"`.
-4. Метод `GetFullInfo()` с `base.GetDescription()`.
-5. Приватный метод `EnsureWeight`.
+1. Создайте `PhysicalProduct : Product` со свойствами `WeightKg` и `WarehouseCode`.
+2. Переопределите `GetInfo()`, вызвав `base.GetInfo()`.
+3. Добавьте приватный метод `EnsureWeight`.
+4. Создайте `PromoProduct : Product` со свойством `DiscountPercent` (`0..50`).
+5. В `PromoProduct` скройте `GetInfo()` через `new` и вызовите `base.GetInfo()`.
+6. Добавьте метод `ExplainDifference()`, который одной-двумя фразами объясняет разницу `new` и `override`.
+7. Проверяйте вес и скидку приватными методами `EnsureWeight` и `EnsureDiscount`.
 
 ```csharp
+// Файл: PhysicalProduct.cs
 namespace Marketplace.Domain;
 
 public class PhysicalProduct : Product
 {
-    public double WeightKg { get; }
-    public string? WarehouseCode { get; set; }
+    private double weightKg;
+    public string WarehouseCode { get; init; } = string.Empty;
 
-    public PhysicalProduct(double weightKg, string? warehouseCode) : base()
+    public double WeightKg
     {
-        //TODO: ⚠️ EnsureWeight(weightKg); ⚠️
-        WeightKg = weightKg;
-        WarehouseCode = warehouseCode;
+        get => weightKg;
+        init
+        {
+            //TODO: ⚠️ EnsureWeight(value); затем присвойте weightKg ⚠️
+            weightKg = value;
+        }
     }
 
-    public string DeliveryInfo => WarehouseCode ?? "склад не назначен";
-
-    public string GetFullInfo()
+    public override string GetInfo()
     {
-        //TODO: ⚠️ Описание, вес и DeliveryInfo ⚠️
+        //TODO: ⚠️ base.GetInfo() + вес и склад ⚠️
         return string.Empty;
     }
 
@@ -137,193 +141,198 @@ public class PhysicalProduct : Product
 }
 ```
 
-**Проверьте:**
-
-1. `new PhysicalProduct(1.5, null) { Title = "Стол" }` компилируется.
-2. `DeliveryInfo` возвращает `"склад не назначен"` при `WarehouseCode == null`.
-3. `new PhysicalProduct(-1, "A-1")` выбрасывает исключение.
-4. `base.GetDescription()` используется в `GetFullInfo`.
-5. Создание физического товара увеличивает общий счётчик `Product.CreatedCount`.
-
-##### Участник 3 — nullable-профиль покупателя
-
-**Требуется:**
-
-1. `CustomerProfile`:
-   - `FullName` — обязательное свойство;
-   - `MiddleName`, `Email`, `Phone` — nullable;
-   - `Rating` — `int` с проверкой `0..5`;
-   - псевдоним `using CustomerId = System.Int32;` и свойство `Id`.
-2. Статический класс `ContactRules`:
-   - константа `UnknownEmail`;
-   - метод `NormalizeEmail(string? value)`;
-   - метод `LooksLikeEmail(string? value)`.
-3. В `CustomerProfile` подключите `using static Marketplace.Domain.ContactRules;`.
-4. Методы:
-   - `GetDisplayName()` — `MiddleName ?? string.Empty`;
-   - `GetEmail()` — `Email ?? UnknownEmail`;
-   - `EnsureEmail()` — `Email ??= UnknownEmail`;
-   - `TryNormalizeEmail()` — использует `NormalizeEmail`.
-5. Приватный метод проверки рейтинга.
-
 ```csharp
+// Файл: PromoProduct.cs
 namespace Marketplace.Domain;
 
-public static class ContactRules
+public class PromoProduct : Product
 {
-    public const string UnknownEmail = "почта не указана";
+    private int discountPercent;
 
-    public static string NormalizeEmail(string? value)
+    public int DiscountPercent
     {
-        //TODO: ⚠️ Trim + нижний регистр; для null — UnknownEmail ⚠️
-        return UnknownEmail;
+        get => discountPercent;
+        init
+        {
+            //TODO: ⚠️ EnsureDiscount(value); затем присвойте discountPercent ⚠️
+            discountPercent = value;
+        }
     }
 
-    public static bool LooksLikeEmail(string? value)
+    public new string GetInfo()
     {
-        //TODO: ⚠️ value?.Contains('@') == true ⚠️
-        return false;
-    }
-}
-```
-
-```csharp
-using CustomerId = System.Int32;
-using static Marketplace.Domain.ContactRules;
-
-namespace Marketplace.Domain;
-
-public class CustomerProfile
-{
-    public CustomerId Id { get; init; }
-    public required string FullName { get; init; }
-    public string? MiddleName { get; set; }
-    public string? Email { get; set; }
-    public string? Phone { get; set; }
-    private int rating;
-
-    public int Rating
-    {
-        //TODO: ⚠️ Полная запись с проверкой 0..5 ⚠️
-    }
-
-    public string GetDisplayName()
-    {
-        //TODO: ⚠️ FullName + MiddleName ?? string.Empty ⚠️
+        //TODO: ⚠️ base.GetInfo() + скидка ⚠️
         return string.Empty;
     }
 
-    public string GetEmail()
+    public string ExplainDifference()
     {
-        //TODO: ⚠️ Email ?? UnknownEmail ⚠️
+        //TODO: ⚠️ Объясните разницу new и override ⚠️
         return string.Empty;
     }
 
-    public void EnsureEmail()
-    {
-        //TODO: ⚠️ Email ??= UnknownEmail; ⚠️
-    }
-
-    public string TryNormalizeEmail() => NormalizeEmail(Email);
-
-    //TODO: ⚠️ private static void EnsureRating(int value) ⚠️
+    //TODO: ⚠️ private static void EnsureDiscount(int discountPercent) ⚠️
 }
 ```
 
 **Проверьте:**
 
-1. `new CustomerProfile { FullName = "Анна", Email = null }` компилируется.
-2. `GetEmail()` возвращает `"почта не указана"` при `Email == null`.
-3. `EnsureEmail()` заполняет только пустую почту.
-4. `TryNormalizeEmail()` приводит строку к нижнему регистру и обрезает пробелы.
-5. `Rating = 7` выбрасывает исключение.
-6. Псевдоним `CustomerId` и статический импорт `ContactRules` используются в коде.
+1. Для `PhysicalProduct` через ссылку `Product` вызывается переопределённый метод.
+2. Для `PromoProduct` через ссылку `PromoProduct` видна скидка.
+3. Для `PromoProduct` через ссылку `Product` скидка не видна.
+4. `ExplainDifference()` содержит слова «скрытие» и «переопределение».
+5. Вес физического товара проверяется приватным методом.
+6. Скидка акционного товара проверяется приватным методом и не выходит за пределы `0..50`.
 
-##### Участник 4 — наследник `PremiumCustomer` и сервис `OrderService`
+##### Участник 3 — хранилище `ProductStorage`
 
 **Требуется:**
 
-1. `PremiumCustomer : CustomerProfile`:
-   - свойство `DiscountPercent` (`int`);
-   - конструктор `: base()` с проверкой `0..50`;
-   - метод `GetPremiumInfo()`, использующий `base.GetDisplayName()`.
-2. `OrderService`:
-   - `string BuildGreeting(CustomerProfile? customer)` — `customer.FullName` или `"гость"`;
-   - `int GetDiscount(CustomerProfile? customer)` — `PremiumCustomer` через `is`;
-   - `string GetEmail(CustomerProfile? customer)` — `customer?.Email ?? "почта не указана"`;
-   - `int GetTotal(IEnumerable<CartItem>? items)` — null guard и `CheckoutService.GetTotal`;
-   - `string FormatOrderNumber(OrderId id)` с псевдонимом `OrderId = System.Int32`;
-   - приватный метод `EnsureItems`.
-3. В сервисе используйте null guard и `?.`.
+1. Класс хранит массив `Product[]` фиксированной ёмкости и счётчик добавленных товаров.
+2. `Add(Product product)` возвращает `true`, если товар добавлен, и `false`, если места нет.
+3. `GetAt(int index)` возвращает `Product?`: `null` при неверном индексе.
+4. `CountByType()` считает цифровые, физические и акционные товары через `is`.
+5. `FindDigitalByTitle(string title)` находит товар и приводит его через `as`.
+6. Добавьте приватные методы `HasFreeSlot()` и `IsValidIndex(int index)`.
 
 ```csharp
-namespace Marketplace.Domain;
-
-public class PremiumCustomer : CustomerProfile
-{
-    public int DiscountPercent { get; }
-
-    public PremiumCustomer(int discountPercent) : base()
-    {
-        //TODO: ⚠️ Проверка 0..50 ⚠️
-        DiscountPercent = discountPercent;
-    }
-
-    public string GetPremiumInfo()
-    {
-        //TODO: ⚠️ base.GetDisplayName() + скидка ⚠️
-        return string.Empty;
-    }
-}
-```
-
-```csharp
-using OrderId = System.Int32;
-using System.Collections.Generic;
+// Файл: ProductStorage.cs
 using Marketplace.Domain;
 
 namespace Marketplace.Services;
 
-public class OrderService
+public class ProductStorage
 {
-    public string BuildGreeting(CustomerProfile? customer)
+    private readonly Product[] items;
+    private int count;
+
+    public ProductStorage(int capacity)
     {
-        //TODO: ⚠️ customer?.FullName ?? "гость" ⚠️
+        items = new Product[capacity];
+    }
+
+    public int Count => count;
+
+    public bool Add(Product product)
+    {
+        //TODO: ⚠️ Проверьте место, сохраните товар, увеличьте count ⚠️
+        return false;
+    }
+
+    public Product? GetAt(int index)
+    {
+        //TODO: ⚠️ Проверьте индекс и верните товар ⚠️
+        return null;
+    }
+
+    public string CountByType()
+    {
+        //TODO: ⚠️ Подсчитайте типы через is и верните строку ⚠️
         return string.Empty;
     }
 
-    public int GetDiscount(CustomerProfile? customer)
+    public DigitalProduct? FindDigitalByTitle(string title)
     {
-        //TODO: ⚠️ customer is PremiumCustomer premium ? premium.DiscountPercent : 0 ⚠️
-        return 0;
+        //TODO: ⚠️ Найдите товар по Title и приведите через as ⚠️
+        return null;
     }
 
-    public string GetEmail(CustomerProfile? customer)
-    {
-        //TODO: ⚠️ customer?.Email ?? "почта не указана" ⚠️
-        return string.Empty;
-    }
-
-    public int GetTotal(IEnumerable<CartItem>? items)
-    {
-        //TODO: ⚠️ EnsureItems(items); вернуть сумму через CheckoutService ⚠️
-        return 0;
-    }
-
-    public string FormatOrderNumber(OrderId id) => $"Заказ №{id}";
-
-    //TODO: ⚠️ private static void EnsureItems(IEnumerable<CartItem>? items) ⚠️
+    //TODO: ⚠️ private bool HasFreeSlot() ⚠️
+    //TODO: ⚠️ private bool IsValidIndex(int index) ⚠️
 }
 ```
 
 **Проверьте:**
 
-1. `new PremiumCustomer(10) { FullName = "Анна" }` компилируется.
-2. `GetDiscount(vip)` возвращает `10`, `GetDiscount(null)` — `0`.
-3. `GetEmail(null)` возвращает `"почта не указана"`.
-4. `GetTotal(null)` выбрасывает `ArgumentNullException`.
-5. `GetPremiumInfo()` использует метод базового класса.
-6. Псевдоним `OrderId` используется в `FormatOrderNumber`.
+1. `Add` возвращает `false`, когда массив заполнен, и не выбрасывает исключение.
+2. `GetAt(-1)` и `GetAt(100)` возвращают `null`.
+3. `CountByType()` правильно считает цифровые, физические и акционные товары.
+4. `FindDigitalByTitle("Кружка")` возвращает `null`, потому что кружка — не цифровой товар.
+5. `FindDigitalByTitle("Учебник")` возвращает объект с заполненным `FileSizeMb`.
+
+##### Участник 4 — `GiftCard`, `ProductTypeAnalyzer` и `ProductInfoService`
+
+**Требуется:**
+
+1. Создайте `GiftCard : DigitalProduct` с `sealed override GetInfo()`, вызывающим `base.GetInfo()`.
+2. Создайте `sealed class ProductTypeAnalyzer`:
+   - `GetTypeName(Product product)` — `GetType().Name`;
+   - `Describe(Product product)` — `switch` по типам от наследника к базе;
+   - `IsDigital(Product product)` — проверка через `is`;
+   - `AsDigital(Product product)` — безопасное приведение через `as`.
+3. Создайте `ProductInfoService` с публичным методом `BuildCatalogReport(Product[] products)` и 1–2 приватными методами: `BuildLine` и `CountTotal`.
+4. В `Describe` используйте `sealed`-класс `GiftCard` отдельной веткой.
+
+```csharp
+// Файл: GiftCard.cs
+namespace Marketplace.Domain;
+
+public class GiftCard : DigitalProduct
+{
+    public int Nominal { get; init; }
+
+    public sealed override string GetInfo()
+    {
+        //TODO: ⚠️ base.GetInfo() + номинал карты ⚠️
+        return string.Empty;
+    }
+}
+```
+
+```csharp
+// Файл: ProductTypeAnalyzer.cs
+using Marketplace.Domain;
+
+namespace Marketplace.Services;
+
+public sealed class ProductTypeAnalyzer
+{
+    public string GetTypeName(Product product)
+    {
+        //TODO: ⚠️ Верните точное имя типа ⚠️
+        return string.Empty;
+    }
+
+    public string Describe(Product product)
+    {
+        //TODO: ⚠️ switch по GiftCard, PromoProduct, DigitalProduct, PhysicalProduct ⚠️
+        return string.Empty;
+    }
+
+    public bool IsDigital(Product product) => product is DigitalProduct;
+
+    public DigitalProduct? AsDigital(Product product) => product as DigitalProduct;
+}
+```
+
+```csharp
+// Файл: ProductInfoService.cs
+using Marketplace.Domain;
+
+namespace Marketplace.Services;
+
+public class ProductInfoService
+{
+    public string BuildCatalogReport(Product[] products)
+    {
+        //TODO: ⚠️ Соберите отчёт по всем товарам через BuildLine ⚠️
+        return string.Empty;
+    }
+
+    //TODO: ⚠️ private string BuildLine(Product product) ⚠️
+    //TODO: ⚠️ private int CountTotal(Product[] products) ⚠️
+}
+```
+
+**Проверьте:**
+
+1. `GetTypeName` для `GiftCard` возвращает `GiftCard`, а не `Product`.
+2. `Describe` для `PromoProduct` выбирает ветку `PromoProduct`, а не `Product`.
+3. `IsDigital(giftCard)` возвращает `true`.
+4. `AsDigital(new Product())` возвращает `null`.
+5. Наследник от `GiftCard` не может переопределить `GetInfo()`.
+6. От `ProductTypeAnalyzer` нельзя наследоваться.
+7. `BuildCatalogReport` возвращает непустую строку для массива из трёх товаров.
 
 #### Компоновка (задача Лидера)
 
@@ -331,25 +340,47 @@ public class OrderService
 
 1. собирает все классы в один проект: по одному типу на файл, пространства имён `Marketplace.Domain` и `Marketplace.Services`;
 2. пишет точку входа, где:
-   - создаёт базовый `Product`, `DigitalProduct` и `PhysicalProduct`, показывает общий `Product.CreatedCount` и уникальные `Id`;
-   - демонстрирует `Description ?? "описание не указано"` и `WarehouseCode ?? "склад не назначен"`;
-   - создаёт обычного и премиального покупателя, показывает `GetDisplayName`, `GetEmail`, `EnsureEmail` и `GetDiscount`;
-   - передаёт `null` в `OrderService` и показывает безопасные результаты `?.` и `??`;
-   - вызывает `GetTotal(null)` в `try/catch` и показывает `ArgumentNullException`;
-   - демонстрирует порядок вызова конструкторов: временно добавляет `Console.WriteLine` в конструкторы `Product` и `DigitalProduct`;
-   - показывает использование псевдонимов `ProductId`, `CustomerId`, `OrderId` и статического импорта `ContactRules`;
-3. проверяет единообразие названий и стиля;
+   - создаёт `Product`, `DigitalProduct`, `PhysicalProduct`, `PromoProduct` и `GiftCard`;
+   - складывает их в `ProductStorage` и показывает, что `Add` принимает любой тип (upcast);
+   - печатает все товары циклом через `GetAt` и `GetInfo()`;
+   - показывает `CountByType()`, `FindDigitalByTitle()` и безопасный downcast через `as`;
+   - демонстрирует `GetType().Name` и `Describe()` для каждого товара;
+   - сравнивает `promo.GetInfo()` и `((Product)promo).GetInfo()`, объясняя разницу;
+   - доказывает соблюдение LSP: один цикл печати работает для всех товаров без проверок типа;
+3. проверяет единообразие названий, стиля и отсутствие лишних проверок типа;
 4. оформляет отчёт.
 
 #### Рекомендации по выполнению
 
-1. Один тип — один файл, nullable-свойства помечайте `?`, обязательные — нет.
-2. Null guard — в начале метода. Для параметров используйте `ArgumentNullException.ThrowIfNull`.
-3. Не подавляйте `!` без необходимости. Если значение может быть `null`, лучше проверить его или использовать `??`.
-4. Наследник не должен ломать базовый класс. `DigitalProduct` и `PhysicalProduct` добавляют свои данные, но сохраняют общий `Id` и `Title`.
-5. `required`-свойства базового класса задавайте в инициализаторе: `new DigitalProduct(...) { Title = "..." }`.
-6. Псевдонимы используйте для смысла (`ProductId`), а не для сокрытия типов.
-7. Каждый участник пишет либо небольшой класс, либо как минимум один серьёзный публичный метод сервиса с 1-2 приватными методами внутри.
+1. Переопределяйте, а не скрывайте. Если наследник меняет поведение, используйте `override`; `new` применяйте только для демонстрации разницы.
+2. `base.GetInfo()` — в начале переопределённого метода, чтобы общая часть не дублировалась.
+3. Downcast только после проверки. Используйте `is` с переменной или `as` с проверкой на `null`.
+4. `GetType()` — для статистики, полиморфизм — для работы. Проверки типа допустимы в аналитике, но не в основном сценарии.
+5. `sealed` — осознанно. Запрещайте переопределение там, где поведение не должно меняться.
+6. Каждый участник пишет либо небольшой класс, либо как минимум один серьёзный публичный метод сервиса с 1–2 приватными методами внутри.
+
+#### Требования к отчёту
+
+1. Титульная часть: номер занятия, тема, состав рабочей группы (3–4 человека, лидер отмечен).
+2. Текст исходного задания — полностью, как он приведён в этом файле.
+3. Для каждого задания: краткое описание выполненного решения (2–5 предложений: какие методы стали виртуальными, где применено скрытие и зачем).
+4. Под каждым описанием — листинг решения (код с комментариями).
+5. Таблица проекта: тип, базовый тип, виртуальные и переопределённые члены, признак `sealed`, кто реализовал.
+6. Доказательства: вывод программы для переопределения и скрытия, результат `GetType()` и `Describe()`, работа `ProductStorage` и `FindDigitalByTitle`.
+7. Список вопросов от каждого участника группы.
+8. Выводы: где `override` был обязателен, почему скрытие через `new` опасно, как проверялось соблюдение LSP и что даёт `sealed`.
+
+**Критерии оценки группы:**
+
+- проект собирается и запускается без правок;
+- `Product.GetInfo()` объявлен виртуальным;
+- минимум два наследника переопределяют метод и вызывают `base`;
+- есть класс со скрытием через `new` и объяснением разницы;
+- `ProductStorage` хранит массив `Product[]`, считает типы через `is` и делает безопасный downcast через `as`;
+- используются `GetType()`, `switch` по типу и `sealed`;
+- один цикл печати работает для всех товаров без проверок типа (LSP);
+- каждый участник написал свою часть;
+- оформление отчёта соответствует требованиям выше.
 
 ## Задачи были распределены между участниками следующим образом
 
@@ -357,27 +388,29 @@ public class OrderService
 Задачи участника 1 — `Product` и `DigitalProduct`
 
 Роман:
-Задачи участника 2 — `PhysicalProduct`
+Задачи участника 2 — `PhysicalProduct` и `PromoProduct`
 
 Александр:
-Задачи участника 3 — nullable-профиль покупателя и `ContactRules`
+Задачи участника 3 — `ProductStorage`
 
 София:
-Задачи участника 4 — `PremiumCustomer`, `OrderService` и компоновка проекта
+Задачи участника 4 — `GiftCard`, `ProductTypeAnalyzer`, `ProductInfoService` и компоновка проекта
 
 ## Структура проекта
 
 | Файл | Модификатор | Пространство имён | Назначение |
 |---|---|---|---|
-| `Program.cs` | `internal` | `Marketplace.Presentation` | точка входа: статические члены, чек `ReceiptService`, сценарии профиля и оплаты, каталога, свойств, `CartItem`/`CheckoutService`, сохранение товаров, отчёты и сценарий задания 6 с nullable-значениями и наследованием |
+| `Program.cs` | `internal` | `Marketplace.Presentation` | точка входа: статические члены, чек `ReceiptService`, сценарии профиля и оплаты, каталога, свойств, `CartItem`/`CheckoutService`, сохранение товаров, отчёты и сценарий задания 7 с полиморфным массивом, `GiftCard` и анализом типов |
 | `User.cs` | `public` | `Marketplace.Domain` | класс `User` — пользователь (ФИО, логин, пароль, уникальный ID) |
 | `Contact.cs` | `public` | `Marketplace.Domain` | класс `Contact` — контакт пользователя (значение + ID канала) |
 | `Channel.cs` | `public` | `Marketplace.Domain` | класс `Channel` — канал связи (телефон, email, telegram) |
 | `UserProfile.cs` | `public` | `Marketplace.Domain` | класс `UserProfile` — профиль пользователя: контакты, денежный и бонусный балансы, персональная скидка, история покупок |
 | `ProfileAdd.cs` | `public` | `Marketplace.Domain` | сервис `ProfileAdd` — создание профиля, контакты, вывод сводки и пополнение баланса |
-| `Product.cs` | `public` | `Marketplace.Domain` | базовый класс `Product` — товар: псевдоним `ProductId`, nullable-свойство `Description`, `GetDescription()`, статический счётчик `nextId`, `CreatedCount`, `CatalogStartedAt`, `Id` и `CreatedAt` только для чтения, свойства занятия 4 |
-| `DigitalProduct.cs` | `public` | `Marketplace.Domain` | наследник `DigitalProduct : Product` — `DownloadUrl`, `FileSizeMb`, null guard в конструкторе и `GetFullInfo()` с `base.GetDescription()` |
-| `PhysicalProduct.cs` | `public` | `Marketplace.Domain` | наследник `PhysicalProduct : Product` — `WeightKg`, nullable `WarehouseCode`, `DeliveryInfo` через `??` и `GetFullInfo()` с `base.GetDescription()` |
+| `Product.cs` | `public` | `Marketplace.Domain` | базовый класс `Product` — товар: псевдоним `ProductId`, nullable `Description`, `decimal Price`, `GetDescription()`, виртуальный `GetInfo()`, статический счётчик `nextId`, `CreatedCount`, `CatalogStartedAt`, `Id` и `CreatedAt` только для чтения |
+| `DigitalProduct.cs` | `public` | `Marketplace.Domain` | наследник `DigitalProduct : Product` — `DownloadUrl`, `FileSizeMb` с проверкой `EnsureFileSize`, `override GetInfo()` и `GetFullInfo()` с `base.GetDescription()` |
+| `GiftCard.cs` | `public` | `Marketplace.Domain` | наследник `GiftCard : DigitalProduct` — `Nominal` и `sealed override GetInfo()` с вызовом `base.GetInfo()` |
+| `PhysicalProduct.cs` | `public` | `Marketplace.Domain` | наследник `PhysicalProduct : Product` — `WeightKg`, `WarehouseCode`, приватная проверка веса и `override GetInfo()` |
+| `PromoProduct.cs` | `public` | `Marketplace.Domain` | наследник `PromoProduct : Product` — `DiscountPercent` с проверкой `0..50`, скрытый `new GetInfo()` и `ExplainDifference()` |
 | `Catalog.cs` | `public` | `Marketplace.Domain` | класс `Catalog` — каталог товаров: добавление, поиск, удаление и защита внутренней коллекции от изменения снаружи |
 | `CartItem.cs` | `public` | `Marketplace.Domain` | `public readonly struct` `CartItem` — позиция корзины: `ProductId`, `Quantity`, `PricePerUnit`, вычисляемое `Total`; проверки в конструкторе; данные после создания не меняются |
 | `ProductItem.cs` | `public` | `Marketplace.Domain` | класс `ProductItem` — сохранённая покупка: `ProductId`, `Quantity`, `PricePerUnit`, `PurchaseDate` и вычисляемое `Total` |
@@ -392,6 +425,8 @@ public class OrderService
 | `Services/OrderNumberGenerator.cs` | `public static` | `Marketplace.Services` | статический класс `OrderNumberGenerator` — закрытый счётчик `lastNumber`, статический конструктор, `LastNumber` и `Next()` |
 | `Services/ReceiptService.cs` | `public static` | `Marketplace.Services` | статический класс `ReceiptService` — `BuildReceipt` собирает чек с номером заказа, позициями и итогом с НДС; приватные `PrepareLine` и `FormatMoney` |
 | `Services/OrderService.cs` | `public` | `Marketplace.Services` | сервис `OrderService` — null-safe `BuildGreeting`, `GetDiscount`, `GetEmail`, `GetTotal` с `EnsureItems` и `FormatOrderNumber(OrderId)` |
+| `Services/ProductTypeAnalyzer.cs` | `public sealed` | `Marketplace.Services` | `ProductTypeAnalyzer` — `GetTypeName`, `Describe` через `switch`, `IsDigital` через `is`, `AsDigital` через `as` |
+| `Services/ProductInfoService.cs` | `public` | `Marketplace.Services` | `ProductInfoService` — `BuildCatalogReport` собирает отчёт по массиву `Product[]`; приватные `BuildLine` и `CountTotal` |
 | `CustomerProfile.cs` | `public` | `Marketplace.Domain` | класс `CustomerProfile` — профиль покупателя: nullable-поля `MiddleName`, `Email`, `Phone`, псевдоним `CustomerId`, рейтинг, `GetDisplayName()`, `GetEmail()`, `EnsureEmail()` и `TryNormalizeEmail()` |
 | `ContactRules.cs` | `public static` | `Marketplace.Domain` | статические правила контактов: `UnknownEmail`, `NormalizeEmail()` и `LooksLikeEmail()` |
 | `PremiumCustomer.cs` | `public` | `Marketplace.Domain` | наследник `PremiumCustomer : CustomerProfile` — `DiscountPercent` с проверкой `0..50` и `GetPremiumInfo()` через `base.GetDisplayName()` |
@@ -405,8 +440,8 @@ public class OrderService
 
 ### Слои приложения
 
-- `Marketplace.Domain` — доменные сущности и бизнес-правила: `Product`, `DigitalProduct`, `PhysicalProduct`, `Catalog`, `Cart`, `CartItem`, `CustomerProfile`, `ContactRules`, `PremiumCustomer`, `Discount`, `Money`, `PriceRules` и другие.
-- `Marketplace.Services` — сервисы приложения: `CheckoutService` считает суммы, `OrderNumberGenerator` выдаёт номера, `ReceiptService` собирает чек, `OrderService` безопасно работает с nullable-покупателем и корзиной.
+- `Marketplace.Domain` — доменные сущности и бизнес-правила: `Product`, `DigitalProduct`, `GiftCard`, `PhysicalProduct`, `PromoProduct`, `Catalog`, `Cart`, `CartItem`, `CustomerProfile`, `ContactRules`, `PremiumCustomer`, `Discount`, `Money`, `PriceRules` и другие.
+- `Marketplace.Services` — сервисы приложения: `CheckoutService` считает суммы, `OrderNumberGenerator` выдаёт номера, `ReceiptService` собирает чек, `OrderService` безопасно работает с nullable-покупателем, `ProductTypeAnalyzer` и `ProductInfoService` анализируют типы товаров.
 - `Marketplace.DataAccess` — хранение товаров через `IProductRepository`; конкретная реализация — `FileProductRepository`.
 - `Marketplace.Presentation` — точка входа `Program`, печать `CatalogPrinter` и отчёты `CatalogReport`.
 
@@ -414,7 +449,7 @@ public class OrderService
 
 ## Таблица свойств проекта
 
-В таблицу включены свойства, реализованные в заданиях 4–6; свойства `Cart`, `UserProfile` и других классов занятия 2–3 не перечислены.
+В таблицу включены свойства, реализованные в заданиях 4–7; свойства `Cart`, `UserProfile` и других классов занятия 2–3 не перечислены.
 
 | Свойство | Тип | Вид записи | Кто реализовал |
 |---|---|---|---|
@@ -423,14 +458,15 @@ public class OrderService
 | `Product.Description` | `string?` | авто, nullable | Мария Титова |
 | `Product.CreatedAt` | `DateTime` | только для чтения, `readonly`-поле | Мария Титова |
 | `Product.Article` | `string` | полная, проверка на пустоту | Мария Титова |
-| `Product.Price` | `int` | полная, проверка `0..MaxPrice` | Мария Титова |
+| `Product.Price` | `decimal` | полная, проверка `0..MaxPrice` | Мария Титова |
 | `Product.IsBudget` | `bool` | вычисляемая | Мария Титова |
 | `Product.Status` | `string` | авто с `private set` | Мария Титова |
-| `DigitalProduct.DownloadUrl` | `string` | только для чтения, задаётся конструктором | Мария Титова |
-| `DigitalProduct.FileSizeMb` | `int` | только для чтения, проверка в конструкторе | Мария Титова |
-| `PhysicalProduct.WeightKg` | `double` | только для чтения, проверка `> 0` | Роман Макаров |
-| `PhysicalProduct.WarehouseCode` | `string?` | авто, nullable | Роман Макаров |
-| `PhysicalProduct.DeliveryInfo` | `string` | вычисляемая через `??` | Роман Макаров |
+| `DigitalProduct.DownloadUrl` | `string` | авто, `init` | Мария Титова |
+| `DigitalProduct.FileSizeMb` | `int` | авто, `init`, проверка `EnsureFileSize` | Мария Титова |
+| `GiftCard.Nominal` | `int` | авто, `init` | София Попова |
+| `PhysicalProduct.WeightKg` | `double` | авто, `init`, проверка `> 0` | Роман Макаров |
+| `PhysicalProduct.WarehouseCode` | `string` | авто, `init` | Роман Макаров |
+| `PromoProduct.DiscountPercent` | `int` | авто, `init`, проверка `0..50` | Роман Макаров |
 | `CustomerProfile.FullName` | `string` | авто, `required` + `init` | Роман Макаров |
 | `CustomerProfile.Id` | `CustomerId` (`int`) | авто, `init` | Александр Лебедев |
 | `CustomerProfile.MiddleName` | `string?` | авто, nullable | Александр Лебедев |
@@ -453,6 +489,18 @@ public class OrderService
 | `ProductItem.PricePerUnit` | `int` | только для чтения, конструктор проверяет `>= 0` | София Попова |
 | `ProductItem.PurchaseDate` | `DateTime` | только для чтения, задаётся конструктором | София Попова |
 | `ProductItem.Total` | `int` | вычисляемая | София Попова |
+
+### Виртуальные, переопределённые и скрытые члены
+
+| Тип | Базовый тип | Член | Вид | `sealed` | Кто реализовал |
+|---|---|---|---|---|---|
+| `Product` | — | `GetInfo()` | `virtual` | нет | Мария Титова |
+| `DigitalProduct` | `Product` | `GetInfo()` | `override`, вызывает `base.GetInfo()` | нет | Мария Титова |
+| `PhysicalProduct` | `Product` | `GetInfo()` | `override`, вызывает `base.GetInfo()` | нет | Роман Макаров |
+| `PromoProduct` | `Product` | `GetInfo()` | `new`, скрывает базовый метод | нет | Роман Макаров |
+| `GiftCard` | `DigitalProduct` | `GetInfo()` | `sealed override` | да | София Попова |
+| `ProductTypeAnalyzer` | — | `GetTypeName()`, `Describe()`, `IsDigital()`, `AsDigital()` | обычные методы | да, весь класс | София Попова |
+| `ProductInfoService` | — | `BuildCatalogReport()` | обычный метод, приватные `BuildLine()` и `CountTotal()` | нет | София Попова |
 
 ### Статические члены, константы и `readonly`-поля
 
@@ -493,7 +541,7 @@ public class OrderService
 12. Сохранение и загрузку товара с символом `;` в названии — формат `id;title;price` разбирается от первого и последнего разделителя.
 13. Защиту коллекции: `catalog.GetProducts().Clear()` не компилируется (`CS1061`), потому что `GetProducts()` возвращает `IReadOnlyList<Product>`.
 14. Свойства `Product`: обязательное `Title`, `Article` с проверкой, `Price` с проверкой диапазона `0..MaxPrice`, вычисляемое `IsBudget`, `Status` с `private set`, метод `ChangeStatus()` и две перегрузки `GetInfo()`.
-15. Обе перегрузки `GetInfo` для товара: `GetInfo()` выводит цену и признак бюджетного товара, `GetInfo(false)` — только название и артикул; короткая версия вызывает полную.
+15. Перегрузки `GetInfo` для товара: `GetInfo()` выводит `#Id Title — Price руб.`, `GetInfo(true)` добавляет цену и признак бюджетного товара, а `GetInfo(false)` — только название и артикул.
 16. Двух покупателей `CustomerProfile`: обязательное `FullName` (`required` + `init`), email с проверкой символа `@`, рейтинг в диапазоне `0..5`, вычисляемое `IsTrusted`, перегрузки `GetInfo` и метод `GetContactInfo(true)`; `GetInfo()` выводит полную информацию с рейтингом, `GetInfo(false)` скрывает рейтинг, а телефон нормализуется до цифр с ведущим `+`.
 17. Скидку `Discount`: `IsActive`, `Calculate(900)` (заказ меньше `MinSum` — скидка не применяется), `Calculate(2000)` с процентом из свойства и `Calculate(2000, 25m)` с явно заданным процентом; обе перегрузки учитывают `MinSum` и `IsActive`, поэтому у истёкшей скидки обе возвращают исходную сумму; `Percent = 120` и `MinSum = -1` отклоняются проверками сеттеров.
 18. `readonly struct CartItem`: позиции с `ProductId`, `Quantity`, `PricePerUnit` и вычисляемым `Total`; конструктор отклоняет количество `0` и отрицательную цену; свойство `Quantity` нельзя изменить после создания (`CS0200`).
@@ -504,16 +552,20 @@ public class OrderService
 23. Статические классы `OrderNumberGenerator` и `ReceiptService`: первый выдаёт номера начиная с 1001, второй собирает чек с номером заказа, позициями, итогом и НДС, используя `CheckoutService`, `PriceRules` и `DefaultCurrency`.
 24. Запрет на создание экземпляров статических классов и изменение `const`/`static readonly`/`readonly`-членов: соответствующие попытки не компилируются, а нарушения проверяются в таблице ниже.
 25. Исправленные сценарии: `GetInfo()` выводит полную информацию, `GetInfo(false)` скрывает рейтинг, телефон нормализуется до цифр с ведущим `+`, обе перегрузки `Discount.Calculate` учитывают `MinSum` и `IsActive`, `FindCheaperThan` сравнивает `Total`, а `default(CartItem)` не попадает в сумму и отчёт.
-26. Наследование `Product` → `PhysicalProduct`: `Description` остаётся `null`, `GetDescription()` возвращает запасной текст, `DeliveryInfo` использует `WarehouseCode ?? "Склад не назначен"`, а `GetFullInfo()` вызывает `base.GetDescription()`.
-27. Наследник `PremiumCustomer : CustomerProfile`: конструктор с явным `base()` проверяет скидку в диапазоне `0..50`, а `GetPremiumInfo()` использует `base.GetDisplayName()`.
-28. Null-safe сервис `OrderService`: `BuildGreeting(null)` возвращает «гость», `GetEmail(null)` — «почта не указана», `GetDiscount(premium)` читает `DiscountPercent` через сопоставление с образцом, а `FormatOrderNumber(42)` использует псевдоним `OrderId`.
-29. Null guard в `OrderService.GetTotal`: вызов с `null` выбрасывает `ArgumentNullException`, а корректный список `CartItem` считается через `CheckoutService`.
-30. Проверка `DigitalProduct`: null guard отклоняет `null` в `DownloadUrl`, а `!` в демонстрационном вызове показывает, что подавление nullable-предупреждения не отменяет проверку во время выполнения.
-31. Псевдонимы типов и обращение к базовому классу: `ProductId` используется для `Product.Id`, `OrderId` — в `OrderService`, а `base.GetDescription()` и `base.GetDisplayName()` позволяют наследникам переиспользовать логику базовых классов.
+26. Полиморфный массив `Product[]`: в нём лежат `Product`, `DigitalProduct`, `PhysicalProduct`, `PromoProduct` и `GiftCard`, а один цикл вызывает `GetInfo()` без проверок типа.
+27. Переопределение `override`: `DigitalProduct` и `PhysicalProduct` добавляют свои данные через `base.GetInfo()`, а `GiftCard` использует `sealed override` и дополняет строку номиналом.
+28. Скрытие `new`: `PromoProduct.GetInfo()` показывает скидку через ссылку `PromoProduct`, но через ссылку `Product` вызывается базовая версия без скидки; `ExplainDifference()` объясняет разницу.
+29. `ProductTypeAnalyzer`: `GetTypeName()` возвращает точное имя типа, `Describe()` выбирает ветку через `switch` от наследника к базе, `IsDigital()` использует `is`, `AsDigital()` — безопасное приведение через `as`.
+30. `ProductInfoService.BuildCatalogReport()` собирает отчёт по массиву товаров через приватные `BuildLine()` и `CountTotal()`.
+31. Восходящее и нисходящее преобразования: товары складываются в `Product[]` (upcast), а `AsDigital(baseProduct)` возвращает `null`, тогда как `AsDigital(digital)` возвращает объект.
+32. Проверка размера `DigitalProduct`: положительный размер `12` принимается, а `FileSizeMb = 0` отклоняется методом `EnsureFileSize`; это исправляет замечание преподавателя.
+33. `sealed`-класс `ProductTypeAnalyzer` нельзя наследовать, а `sealed override` в `GiftCard` запрещает дальнейшее переопределение `GetInfo()`.
+34. `ProductInfoService` печатает `PromoProduct` через базовую ссылку, поэтому скидка в общем отчёте не выводится — это ещё одна демонстрация различия `new` и `override`.
+35. LSP: цикл `foreach (Product product in products)` работает для всех товаров без `is`-проверок; проверки типа остаются только в аналитике `ProductTypeAnalyzer`.
 
 ## Доказательство инкапсуляции
 
-В заданиях 5–6 инкапсуляция проверяется на общих данных, неизменяемых значениях, nullable-полях и наследовании:
+В заданиях 5–7 инкапсуляция проверяется на общих данных, неизменяемых значениях, nullable-полях, наследовании и полиморфизме:
 
 1. Закрытые статические поля не доступны снаружи: `Product.nextId` хранит общий счётчик товаров, `OrderNumberGenerator.lastNumber` — последний номер заказа. Оба поля `private static`, поэтому изменить их можно только методами самих классов.
 2. `const`-значения нельзя изменить после компиляции: `Product.MaxPrice`, `PriceRules.VatRate` и `PriceRules.MaxDiscountPercent` доступны только для чтения.
@@ -549,9 +601,9 @@ public class OrderService
 - `Product.ChangeStatus` проверяет статус по закрытому списку допустимых значений.
 
 ```csharp
-private int price;
+private decimal price;
 
-public int Price
+public decimal Price
 {
     get => price;
     set
@@ -591,49 +643,42 @@ catch (ArgumentOutOfRangeException ex)
 Цена должна быть от 0 до 1000000. (Parameter 'value')
 ```
 
-### Nullable, наследование и псевдонимы
+### Виртуальные методы, скрытие и преобразования
 
-В задании 6 к проверкам добавились nullable-состояния и повторное использование базового класса:
+В задании 7 проверяется, что полиморфизм работает через базовую ссылку, а скрытие — только через ссылку наследника:
 
-1. `Product.Description` объявлено как `string?`, поэтому отсутствие описания — допустимое состояние, а не ошибка. Метод `GetDescription()` возвращает `Description ?? "Описание не указано"`.
-2. `PhysicalProduct.WarehouseCode` также nullable; `DeliveryInfo` использует `WarehouseCode ?? "Склад не назначен"` и не падает при отсутствии склада.
-3. `DigitalProduct` защищает обязательный `DownloadUrl` через `ArgumentNullException.ThrowIfNull`, а размер файла проверяется в конструкторе.
-4. `OrderService` принимает nullable-покупателя и nullable-список позиций: `customer?.FullName ?? "гость"`, `customer?.Email ?? "почта не указана"`, а `EnsureItems` не пропускает `null` в расчёт.
-5. `PremiumCustomer` вызывает `base()` и приватную проверку скидки, а `GetPremiumInfo()` переиспользует `base.GetDisplayName()`. Это пример наследования без копирования логики базового класса.
-6. `Product.Id` объявлен через псевдоним `ProductId`, номер заказа — через `OrderId`; псевдонимы делают сигнатуры понятнее, не создавая новый тип.
+1. `Product.GetInfo()` объявлен `virtual`; `DigitalProduct`, `PhysicalProduct` и `GiftCard` переопределяют его через `override` и вызывают `base.GetInfo()`.
+2. `PromoProduct.GetInfo()` объявлен через `new`: через ссылку `PromoProduct` видна скидка, а через ссылку `Product` вызывается версия базового класса.
+3. `GiftCard.GetInfo()` объявлен `sealed override`: дальнейшее переопределение в наследниках запрещено.
+4. `ProductTypeAnalyzer` объявлен `sealed`, поэтому от него нельзя наследоваться.
+5. `ProductTypeAnalyzer.Describe()` использует `switch` от наследника к базе, а `GetTypeName()` возвращает фактический тип объекта.
+6. `AsDigital()` использует `as`: для обычного `Product` возвращается `null`, для цифрового товара — объект.
+7. `ProductInfoService` принимает `Product[]`, то есть работает с любым наследником через upcast, и не содержит проверок типа в основном цикле.
 
 | Проверка | Код | Результат |
 |---|---|---|
-| Nullable-описание допустимо | `product.Description = null;` | компилируется, `GetDescription()` возвращает запасной текст |
-| Null guard для URL | `new DigitalProduct(null!, 12) { Title = "Книга" }` | `ArgumentNullException` с параметром `downloadUrl` |
-| Проверка веса | `new PhysicalProduct(0, "A-1") { Title = "Стол" }` | `ArgumentOutOfRangeException` с параметром `weightKg` |
-| Проверка скидки | `new PremiumCustomer(60) { FullName = "Тест" }` | `ArgumentOutOfRangeException` с параметром `value` |
-| Null guard для корзины | `orderService.GetTotal(null)` | `ArgumentNullException` с параметром `items` |
-| Безопасный доступ | `orderService.GetEmail(null)` | `"почта не указана"` |
-| Наследование | `premium.GetPremiumInfo()` | вызывает `base.GetDisplayName()` |
-| Псевдонимы | `ProductId id = product.Id; OrderId orderId = 42;` | компилируется и читается как смысловые имена |
+| Виртуальный вызов | `Product product = digital; product.GetInfo();` | вызывается `DigitalProduct.GetInfo()` |
+| Переопределение | `PhysicalProduct.GetInfo()` | строка содержит общую часть, вес и склад |
+| Скрытие через `new` | `((Product)promo).GetInfo()` | скидка не выводится |
+| Скрытие через ссылку наследника | `promo.GetInfo()` | скидка выводится |
+| `sealed override` | наследник `GiftCard` с `override GetInfo()` | ошибка компилятора `CS0239` |
+| `sealed class` | `class MyAnalyzer : ProductTypeAnalyzer` | ошибка компилятора `CS0509` |
+| Безопасный downcast | `analyzer.AsDigital(baseProduct)` | `null` |
+| Успешный downcast | `analyzer.AsDigital(digital)` | объект `DigitalProduct` |
+| Точный тип | `analyzer.GetTypeName(giftCard)` | `GiftCard` |
+| Проверка размера | `FileSizeMb = 0` | `ArgumentOutOfRangeException` |
+| Полиморфный цикл | `foreach (Product product in products)` | печатаются все пять товаров без проверок типа |
 
 ```csharp
-public string BuildGreeting(CustomerProfile? customer) =>
-    customer?.FullName ?? "гость";
-
-public int GetTotal(IEnumerable<CartItem>? items)
-{
-    EnsureItems(items);
-    return new CheckoutService().GetTotal(items!);
-}
-
-private static void EnsureItems(IEnumerable<CartItem>? items)
-{
-    ArgumentNullException.ThrowIfNull(items);
-}
+foreach (Product product in products)
+    Console.WriteLine($"{product.GetType().Name}: {product.GetInfo()}");
 ```
 
-`!` в `GetTotal` стоит только после явной проверки `EnsureItems`: он сообщает компилятору, что `null` уже отсечён. Если убрать проверку, `!` лишь скроет предупреждение, но не защитит от `NullReferenceException`; поэтому null guard остаётся обязательным.
+Этот цикл не знает о конкретных наследниках: для `DigitalProduct`, `PhysicalProduct` и `GiftCard` вызываются их `override`-версии, а для `PromoProduct` — базовая версия, потому что его метод скрыт через `new`.
 
 ### Вывод программы
 
-Фрагмент вывода, который подтверждает статические члены, наследование, nullable-сценарии и проверки:
+Фрагмент вывода, который подтверждает статические члены, наследование, полиморфизм, скрытие и проверки:
 
 ```text
 === Задание 5: статические члены ===
@@ -652,105 +697,111 @@ OrderNumberGenerator.LastNumber: 1001
 Отрицательная цена отклонена: Цена не может быть отрицательной. (Parameter 'price')
 Скидка 80% отклонена: Скидка должна быть от 0 до 70%. (Parameter 'percent')
 ...
-Название: Блокнот, Артикул: ART-7, Цена: 20, Бюджетный: да
-Название: Блокнот, Артикул: ART-7
+=== Задание 3: каталог, DataAccess и отчёты ===
+Данные отклонены: Цена должна быть от 0 до 1000000. (Parameter 'value')
 Price = -100 отклонён: Цена должна быть от 0 до 1000000. (Parameter 'value')
+#8 Проверка GetInfo — 20 руб.
+Бюджетный: True, статус: Под заказ
+Статус отклонён: Недопустимый статус: Продано (Parameter 'value')
+Дубликат отклонён: Товар "КРУЖКА" уже есть в каталоге.
+...
+=== Задание 4: свойства Product, CustomerProfile и Discount ===
+#15 Блокнот — 20 руб.
+Название: Блокнот, Артикул: ART-7
 Пустой артикул отклонён: Артикул обязателен. (Parameter 'value')
 Анна Петрова (anna@example.com) — Рейтинг: 5/5
-Анна Петрова (anna@example.com)
-Email: anna@example.com, Телефон: +79000000000
+Иван Сергеев: доверенный покупатель — False
 ...
-Неактивная скидка: Calculate(2000) = 2000, Calculate(2000, 25) = 2000
-...
-Позиций с общей стоимостью дешевле 500 котокоинов: 2
-  Товар №2: 100 котокоинов за позицию
-  Товар №3: 270 котокоинов за позицию
-GetTotal с default(CartItem): 1000 котокоинов
-...
+=== Задание 7: виртуальные методы, скрытие и преобразования ===
+Полиморфный цикл по Product[]:
+Product: #18 Базовый товар — 100 руб.
+DigitalProduct: #19 Учебник — 990 руб., Размер: 12 МБ
+PhysicalProduct: #20 Стол — 1500 руб., Вес: 12,5 кг, Склад: A-1
+PromoProduct: #21 Кружка — 450 руб.
+GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 МБ, Номинал: 1000 руб.
+Promo через Product: #21 Кружка — 450 руб.
+Promo напрямую: #21 Кружка — 450 руб., Скидка: 20%
+Разница new/override: override переопределяет метод базового класса (сохраняя полиморфизм), а new скрывает его, создавая независимый метод в классе-наследнике.
+Product — Товар: #18 Базовый товар — 100 руб.
+DigitalProduct — Цифровой товар: #19 Учебник — 990 руб., Размер: 12 МБ
+PhysicalProduct — Физический товар: #20 Стол — 1500 руб., Вес: 12,5 кг, Склад: A-1
+PromoProduct — Акционный товар: #21 Кружка — 450 руб., Скидка: 20%
+GiftCard — Подарочная карта: #22 Подарочная карта — 1000 руб., Размер: 1 МБ, Номинал: 1000 руб.
+IsDigital(giftCard): True
+AsDigital(baseProduct): null
+AsDigital(digital): DigitalProduct
 
-=== Задание 6: null, наследование и псевдонимы ===
-Product.CreatedCount: 19
-Id: 18, 19
-Описание: Описание не указано
-Склад: Склад не назначен
-Описание не указано.
- Вес: 12,5 кг.
- Склад: Склад не назначен.
-Профиль: Анна
-Приветствие: гость
-Email: почта не указана
-Скидка: 10
-Premium: Иван — скидка 10%
-Заказ №42
-Сумма: 200
-GetTotal(null): items
-Скидка 60% отклонена: Скидка премиального покупателя должна быть от 0 до 50%. (Parameter 'value')
-DigitalProduct(null): downloadUrl
+Отчёт ProductInfoService:
+Product: #18 Базовый товар — 100 руб.
+DigitalProduct: #19 Учебник — 990 руб., Размер: 12 МБ
+PhysicalProduct: #20 Стол — 1500 руб., Вес: 12,5 кг, Склад: A-1
+PromoProduct: #21 Кружка — 450 руб.
+GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 МБ, Номинал: 1000 руб.
+Всего товаров: 5
+Размер 0 отклонён: Размер файла должен быть больше нуля. (Parameter 'fileSizeMb')
 ```
 
-Попытки изменить `Product.Id`, `Product.CreatedAt`, `Product.CreatedCount`, `OrderNumberGenerator.LastNumber`, `const` `Product.MaxPrice` и `static readonly` `Product.CatalogStartedAt` не компилируются; коды ошибок `CS0200`, `CS0131`, `CS0198`, `CS0176`, `CS0122` и `CS0712` приведены в таблице выше. Блок «Задание 6» подтверждает null guard, nullable-значения, наследование и работу псевдонимов.
+Попытки изменить `Product.Id`, `Product.CreatedAt`, `Product.CreatedCount`, `OrderNumberGenerator.LastNumber`, `const` `Product.MaxPrice` и `static readonly` `Product.CatalogStartedAt` не компилируются; коды ошибок `CS0200`, `CS0131`, `CS0198`, `CS0176`, `CS0122` и `CS0712` приведены в таблице выше. Блок «Задание 7» подтверждает виртуальные вызовы, переопределение, скрытие через `new`, `sealed`, безопасный downcast и полиморфную работу с массивом `Product[]`.
 
 ## Распределение работы
 
-Ниже — работа, выполненная в рамках задания 6. Я, как лидер группы, свела результаты в `main`, проверила сборку и оформила отчёт.
+Ниже — работа, выполненная в рамках задания 7. Я, как лидер группы, свела результаты в `main`, проверила сборку и оформила отчёт.
 
 ### Мария Титова (участник 1)
 
 Мария обновила базовый `Product` и подготовила наследника `DigitalProduct`:
 
-- добавила псевдоним `ProductId` для идентификатора товара;
-- добавила nullable-свойство `Description` и метод `GetDescription()`;
-- создала `DigitalProduct : Product` с `DownloadUrl`, `FileSizeMb`, null guard в конструкторе и `GetFullInfo()`, использующим `base.GetDescription()`.
+- перевела цену `Product.Price` на `decimal`, чтобы каталог не терял копейки;
+- сделала `Product.GetInfo()` виртуальным и привела общую строку к формату `#Id Title — Price руб.`;
+- переработала `DigitalProduct`: `DownloadUrl` и `FileSizeMb` теперь задаются через `init`;
+- добавила приватный метод `EnsureFileSize`, который отклоняет нулевой и отрицательный размер файла;
+- переопределила `DigitalProduct.GetInfo()` через `override` и вызов `base.GetInfo()`;
+- сохранила `GetFullInfo()` для совместимости с предыдущими сценариями.
 
-Я влила изменения Марии из ветки `Member-1` в `main` и сохранила общий контракт `Product`.
+Исправленная проверка `EnsureFileSize` закрывает замечание преподавателя: положительный размер файла принимается, а неположительный отклоняется. Я влила изменения Марии из ветки `Member-1` в `main` и проверила, что новый контракт `Product` не ломает остальные классы.
 
 ### Роман Макаров (участник 2)
 
-Роман реализовал наследника `PhysicalProduct : Product`:
+Роман реализовал физический и акционный товары:
 
-- добавил свойства `WeightKg` и nullable `WarehouseCode`;
-- реализовал `DeliveryInfo` через `??`;
-- добавил приватную проверку веса `EnsureWeight`;
-- реализовал `GetFullInfo()` с использованием `base.GetDescription()`.
+- перевёл `PhysicalProduct.WeightKg` на `init` с приватной проверкой `EnsureWeight`;
+- заменил nullable `WarehouseCode` на обязательный `string` с инициализатором;
+- переопределил `PhysicalProduct.GetInfo()` и добавил в строку вес и склад через `base.GetInfo()`;
+- создал `PromoProduct : Product` со свойством `DiscountPercent` и проверкой диапазона `0..50` в `EnsureDiscount`;
+- скрыл `GetInfo()` через `new`, добавил вывод скидки и метод `ExplainDifference()`, объясняющий разницу между `new` и `override`.
 
 ### Александр Лебедев (участник 3)
 
-Александр реализовал nullable-профиль покупателя и правила контактов:
-
-- создал статический класс `ContactRules` с константой `UnknownEmail`, методами `NormalizeEmail` и `LooksLikeEmail`;
-- перевёл `CustomerProfile` на nullable-поля `MiddleName`, `Email` и `Phone`;
-- добавил псевдоним `CustomerId` и свойство `Id`;
-- подключил `#nullable enable` и статический импорт `using static Marketplace.Domain.ContactRules`;
-- реализовал `GetDisplayName()` с учётом `MiddleName`, `GetEmail()`, `EnsureEmail()` и `TryNormalizeEmail()`;
-- выделил проверки рейтинга и email в приватные методы.
+Александр в этот период не вносил изменений в общую ветку. Задание участника 3 — `ProductStorage` — в текущей сборке не реализовано; я не приписываю эту работу другим участникам и фиксирую её как незакрытую часть группового задания.
 
 ### София Попова (участник 4, лидер группы)
 
 Я выполнила задачу участника 4 и свела работу группы:
 
-- реализовала `PremiumCustomer : CustomerProfile` с проверкой скидки `0..50` и `GetPremiumInfo()`, использующим `base.GetDisplayName()`;
-- добавила в `CustomerProfile` метод `GetDisplayName()` для интеграции наследника;
-- реализовала `OrderService` с nullable-покупателем и nullable-списком позиций: `BuildGreeting`, `GetDiscount`, `GetEmail`, `GetTotal` с null guard и `FormatOrderNumber(OrderId)`;
-- добавила в `Program` сценарий задания 6: nullable-описание, `PhysicalProduct`, `PremiumCustomer`, `OrderService`, проверки исключений и null guard;
-- влила изменения Марии из `Member-1` в `main`;
-- перенесла `ContactRules.cs` в папку проекта, чтобы файл участвовал в сборке;
-- обновила `README`: исходный текст задания, структуру проекта, таблицу свойств, доказательство инкапсуляции, вывод программы, выводы и распределение работы.
+- создала `GiftCard : DigitalProduct` с номиналом и `sealed override GetInfo()`, который вызывает `base.GetInfo()`;
+- реализовала `sealed class ProductTypeAnalyzer` с методами `GetTypeName()`, `Describe()`, `IsDigital()` и `AsDigital()`;
+- реализовала `ProductInfoService.BuildCatalogReport()` с приватными `BuildLine()` и `CountTotal()`;
+- добавила в `Program` сценарий задания 7: полиморфный массив `Product[]`, `GiftCard`, сравнение `promo.GetInfo()` и `((Product)promo).GetInfo()`, проверки `is`, `as`, `GetType()` и `switch`;
+- адаптировала старые сценарии под новый `Product.Price` типа `decimal` и `init`-свойства наследников;
+- обновила `README`: исходный текст задания 7, структуру проекта, таблицу свойств, доказательство инкапсуляции, вывод программы, выводы и распределение работы.
 
 ## Выводы
 
-**Nullable как часть контракта.** `Product.Description` и `PhysicalProduct.WarehouseCode` объявлены nullable, потому что отсутствие описания или склада — нормальное состояние предметной области. Если бы такие поля были обычными `string`, пришлось бы подставлять пустые строки и терять разницу между «значение не задано» и «значение пустое». Тип `string?` делает это различие явным.
+**Виртуальный метод — это точка расширения.** `Product.GetInfo()` объявлен `virtual`, поэтому наследники могут добавлять свои данные, не меняя код, который работает с `Product`. В полиморфном цикле для `DigitalProduct`, `PhysicalProduct` и `GiftCard` вызываются их `override`-версии, и вызывающему коду не нужны проверки типа.
 
-**Null guard и операторы `?.`, `??`, `!`.** В `OrderService` nullable-покупатель и nullable-корзина сначала проверяются, а уже потом используются. `customer?.FullName ?? "гость"` и `customer?.Email ?? "почта не указана"` дают безопасный результат без ветвлений. `GetTotal(null)` выбрасывает `ArgumentNullException`, а `!` применяется только после `EnsureItems` — он не заменяет проверку, а сообщает компилятору, что `null` уже отсечён.
+**`override` и `base` сохраняют общий контракт.** `DigitalProduct`, `PhysicalProduct` и `GiftCard` начинают строку с `base.GetInfo()`, поэтому идентификатор, название и цена всегда выводятся одинаково. Наследник добавляет только своё: размер файла, вес и склад или номинал карты.
 
-**Наследование и `base`.** `DigitalProduct` и `PhysicalProduct` добавляют свои данные, но сохраняют общий `Id`, `Title` и `GetDescription()` базового `Product`. Вызовы `base.GetDescription()` и `base.GetDisplayName()` позволяют наследникам переиспользовать логику, а не копировать её. `PremiumCustomer` аналогично расширяет `CustomerProfile`, добавляя скидку.
+**`new` — это скрытие, а не полиморфизм.** `PromoProduct.GetInfo()` виден через ссылку `PromoProduct`, но не через ссылку `Product`. В отчёте `ProductInfoService` скидка акционного товара не появляется, потому что сервис работает с базовым типом. Это не ошибка компилятора, а опасное поведение: код, который ожидает единый полиморфный вызов, может незаметно получить другую версию метода.
 
-**Порядок конструкторов.** В производном классе сначала выполняется конструктор базового класса, затем — конструктор наследника. Поэтому `Product` успевает назначить `Id` и `CreatedAt`, а `PhysicalProduct` — проверить вес и сохранить `WarehouseCode`. Явный `: base()` в `PhysicalProduct` и `PremiumCustomer` фиксирует это намерение в коде.
+**`sealed` защищает договорённость.** `GiftCard.GetInfo()` нельзя переопределить дальше, а от `ProductTypeAnalyzer` нельзя наследоваться. Это уместно там, где поведение должно оставаться фиксированным: карта всегда выводит номинал, а анализатор всегда использует один и тот же набор правил.
 
-**Псевдонимы типов.** `ProductId` и `OrderId` не создают новых типов, а дают смысловые имена для `int`. Это улучшает читаемость сигнатур, но не ослабляет проверки: `Id` по-прежнему доступен только для чтения, а `FormatOrderNumber` принимает именно номер заказа.
+**Преобразования должны быть безопасными.** Массив `Product[]` принимает любой наследник без приведения (upcast). Для обратного направления используются `is` с переменной, `as` с проверкой на `null` и `GetType().Name`; `AsDigital(baseProduct)` возвращает `null`, а `AsDigital(digital)` — объект. `switch` в `Describe()` идёт от самого конкретного типа к базовому, иначе `GiftCard` был бы перехвачен веткой `DigitalProduct`.
 
-**Проверки и границы.** Null guard защищает от `NullReferenceException`, а конструкторы `DigitalProduct`, `PhysicalProduct` и `PremiumCustomer` проверяют допустимые значения. При этом nullable-поля не означают вседозволенность: `GetDescription()` и `DeliveryInfo` задают понятные запасные значения, а `OrderService` не пропускает `null` в расчёт суммы.
+**LSP проверяется одним циклом.** Цикл `foreach (Product product in products)` печатает все товары без `is`-проверок и без приведения к конкретным типам. Для `override`-наследников подстановка работает корректно; пример `PromoProduct` показывает, что скрытый метод нарушает ожидания полиморфного кода и поэтому не должен использоваться там, где нужна единая точка вызова.
 
-**Итог.** В проекте появились nullable-свойства, null guard, операторы `?.` и `??`, псевдонимы типов, наследование с `base` и явным вызовом конструктора базового класса. Сборка проходит без ошибок и предупреждений, а программа демонстрирует безопасную работу с `null`, наследование и единый контракт `Product`/`CustomerProfile`.
+**Проверки предметной области остаются в силе.** `EnsureFileSize` отклоняет нулевой и отрицательный размер файла, `EnsureWeight` — неположительный вес, `EnsureDiscount` — скидку вне диапазона `0..50`. После исправления `DigitalProduct` положительный размер `12` принимается, а `0` отклоняется, что подтверждает вывод программы.
+
+**Итог.** В проекте появились виртуальные методы, переопределение с `base`, скрытие через `new`, `sealed`, безопасные `is`/`as`-преобразования, `GetType()` и `switch` по типу. Сборка проходит без ошибок и предупреждений, а программа демонстрирует полиморфизм, разницу между `override` и `new` и работу с массивом товаров разных типов.
 
 ## Запуск
 

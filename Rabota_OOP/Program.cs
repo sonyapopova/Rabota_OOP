@@ -22,7 +22,7 @@ namespace Marketplace.Presentation
             RunPropertiesScenario();
             RunCheckoutScenario();
             RunFileFormatCheck();
-            RunTask6Scenario();
+            RunTask7Scenario();
         }
 
         private static List<Channel> CreateChannels()
@@ -69,8 +69,8 @@ namespace Marketplace.Presentation
             Cart cart = new Cart(studentProfile.User.UserId);
             Product notebook = new Product { Title = "Ноутбук", Price = 1000 };
             Product mouse = new Product { Title = "Мышь", Price = 50 };
-            cart.Add(new CartItem(notebook.Id, 1, notebook.Price));
-            cart.Add(new CartItem(mouse.Id, 2, mouse.Price));
+            cart.Add(new CartItem(notebook.Id, 1, (int)notebook.Price));
+            cart.Add(new CartItem(mouse.Id, 2, (int)mouse.Price));
 
             Console.WriteLine($"Позиций в корзине: {cart.PositionsCount}, сумма: {cart.TotalPrice:F2} котокоинов");
 
@@ -392,8 +392,8 @@ namespace Marketplace.Presentation
 
             List<CartItem> receiptItems = new List<CartItem>
             {
-                new CartItem(first.Id, 2, first.Price),
-                new CartItem(second.Id, 1, second.Price)
+                new CartItem(first.Id, 2, (int)first.Price),
+                new CartItem(second.Id, 1, (int)second.Price)
             };
 
             Console.WriteLine(ReceiptService.BuildReceipt(receiptItems));
@@ -434,75 +434,77 @@ namespace Marketplace.Presentation
                 : "\nПроверка ';' в названии: товар загружен неверно.");
         }
 
-        private static void RunTask6Scenario()
+        private static void RunTask7Scenario()
         {
-            Console.WriteLine("\n=== Задание 6: null, наследование и псевдонимы ===");
+            Console.WriteLine("\n=== Задание 7: виртуальные методы, скрытие и преобразования ===");
 
             Product baseProduct = new Product
             {
                 Title = "Базовый товар",
-                Description = null
+                Price = 100m
             };
 
-            PhysicalProduct table = new PhysicalProduct(12.5, null)
+            DigitalProduct digital = new DigitalProduct
+            {
+                Title = "Учебник",
+                Price = 990m,
+                DownloadUrl = "https://example.com/book",
+                FileSizeMb = 12
+            };
+
+            PhysicalProduct physical = new PhysicalProduct
             {
                 Title = "Стол",
-                Description = null
+                Price = 1500m,
+                WeightKg = 12.5,
+                WarehouseCode = "A-1"
             };
 
-            Console.WriteLine($"Product.CreatedCount: {Product.CreatedCount}");
-            Console.WriteLine($"Id: {baseProduct.Id}, {table.Id}");
-            Console.WriteLine($"Описание: {baseProduct.GetDescription()}");
-            Console.WriteLine($"Склад: {table.DeliveryInfo}");
-            Console.WriteLine(table.GetFullInfo());
-
-            CustomerProfile regular = new CustomerProfile
+            PromoProduct promo = new PromoProduct
             {
-                FullName = "Анна",
-                Email = "anna@example.com"
+                Title = "Кружка",
+                Price = 450m,
+                DiscountPercent = 20
             };
 
-            PremiumCustomer premium = new PremiumCustomer(10)
+            GiftCard giftCard = new GiftCard
             {
-                FullName = "Иван",
-                Email = "ivan@example.com"
+                Title = "Подарочная карта",
+                Price = 1000m,
+                DownloadUrl = "https://example.com/gift",
+                FileSizeMb = 1,
+                Nominal = 1000
             };
 
-            OrderService orderService = new OrderService();
+            Product[] products = { baseProduct, digital, physical, promo, giftCard };
 
-            Console.WriteLine($"Профиль: {regular.GetDisplayName()}");
-            Console.WriteLine($"Приветствие: {orderService.BuildGreeting(null)}");
-            Console.WriteLine($"Email: {orderService.GetEmail(null)}");
-            Console.WriteLine($"Скидка: {orderService.GetDiscount(premium)}");
-            Console.WriteLine($"Premium: {premium.GetPremiumInfo()}");
-            Console.WriteLine(orderService.FormatOrderNumber(42));
-            Console.WriteLine($"Сумма: {orderService.GetTotal(new[] { new CartItem(1, 2, 100) })}");
+            Console.WriteLine("Полиморфный цикл по Product[]:");
+            foreach (Product product in products)
+                Console.WriteLine($"{product.GetType().Name}: {product.GetInfo()}");
+
+            Console.WriteLine($"Promo через Product: {((Product)promo).GetInfo()}");
+            Console.WriteLine($"Promo напрямую: {promo.GetInfo()}");
+            Console.WriteLine($"Разница new/override: {promo.ExplainDifference()}");
+
+            ProductTypeAnalyzer analyzer = new ProductTypeAnalyzer();
+            foreach (Product product in products)
+                Console.WriteLine($"{analyzer.GetTypeName(product)} — {analyzer.Describe(product)}");
+
+            Console.WriteLine($"IsDigital(giftCard): {analyzer.IsDigital(giftCard)}");
+            Console.WriteLine($"AsDigital(baseProduct): {analyzer.AsDigital(baseProduct)?.GetType().Name ?? "null"}");
+            Console.WriteLine($"AsDigital(digital): {analyzer.AsDigital(digital)?.GetType().Name}");
+
+            ProductInfoService infoService = new ProductInfoService();
+            Console.WriteLine("\nОтчёт ProductInfoService:");
+            Console.WriteLine(infoService.BuildCatalogReport(products));
 
             try
             {
-                orderService.GetTotal(null);
-            }
-            catch (ArgumentNullException ex)
-            {
-                Console.WriteLine($"GetTotal(null): {ex.ParamName}");
-            }
-
-            try
-            {
-                _ = new PremiumCustomer(60) { FullName = "Тест" };
+                _ = new DigitalProduct { Title = "Тест", Price = 10m, FileSizeMb = 0 };
             }
             catch (ArgumentOutOfRangeException ex)
             {
-                Console.WriteLine($"Скидка 60% отклонена: {ex.Message}");
-            }
-
-            try
-            {
-                _ = new DigitalProduct(null!, 12) { Title = "Книга" };
-            }
-            catch (ArgumentNullException ex)
-            {
-                Console.WriteLine($"DigitalProduct(null): {ex.ParamName}");
+                Console.WriteLine($"Размер 0 отклонён: {ex.Message}");
             }
         }
     }

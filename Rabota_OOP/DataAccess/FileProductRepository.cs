@@ -80,7 +80,7 @@ namespace Marketplace.DataAccess
             // Id товара теперь выдаётся конструктором Product, поэтому сохранённый
             // идентификатор читаем только для проверки формата строки.
             _ = int.Parse(idText, CultureInfo.InvariantCulture);
-            int price = int.Parse(priceText, CultureInfo.InvariantCulture);
+            decimal price = decimal.Parse(priceText, CultureInfo.InvariantCulture);
 
             return new Product
             {
