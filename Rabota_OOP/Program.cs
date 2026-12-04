@@ -498,6 +498,19 @@ namespace Marketplace.Presentation
             Console.WriteLine("\nОтчёт ProductInfoService:");
             Console.WriteLine(infoService.BuildCatalogReport(products));
 
+            ProductStorage storage = new ProductStorage(5);
+            Console.WriteLine("\nProductStorage:");
+            foreach (Product product in products)
+                Console.WriteLine($"Add {product.GetType().Name}: {storage.Add(product)}");
+
+            Console.WriteLine($"Count: {storage.Count}");
+            Console.WriteLine($"CountByType: {storage.CountByType()}");
+            Console.WriteLine($"GetAt(-1): {storage.GetAt(-1)?.Title ?? "null"}");
+            Console.WriteLine($"GetAt(100): {storage.GetAt(100)?.Title ?? "null"}");
+            Console.WriteLine($"FindDigitalByTitle(\"Учебник\"): {storage.FindDigitalByTitle("Учебник")?.GetType().Name ?? "null"}");
+            Console.WriteLine($"FindDigitalByTitle(\"Кружка\"): {storage.FindDigitalByTitle("Кружка")?.GetType().Name ?? "null"}");
+            Console.WriteLine($"Add шестого: {storage.Add(baseProduct)}");
+
             try
             {
                 _ = new DigitalProduct { Title = "Тест", Price = 10m, FileSizeMb = 0 };

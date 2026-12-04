@@ -427,6 +427,7 @@ public class ProductInfoService
 | `Services/OrderService.cs` | `public` | `Marketplace.Services` | сервис `OrderService` — null-safe `BuildGreeting`, `GetDiscount`, `GetEmail`, `GetTotal` с `EnsureItems` и `FormatOrderNumber(OrderId)` |
 | `Services/ProductTypeAnalyzer.cs` | `public sealed` | `Marketplace.Services` | `ProductTypeAnalyzer` — `GetTypeName`, `Describe` через `switch`, `IsDigital` через `is`, `AsDigital` через `as` |
 | `Services/ProductInfoService.cs` | `public` | `Marketplace.Services` | `ProductInfoService` — `BuildCatalogReport` собирает отчёт по массиву `Product[]`; приватные `BuildLine` и `CountTotal` |
+| `ProductStorage.cs` | `public` | `Marketplace.Services` | `ProductStorage` — хранилище `Product[]` фиксированной ёмкости: `Add`, `GetAt`, `CountByType`, `FindDigitalByTitle`; приватные `HasFreeSlot` и `IsValidIndex` |
 | `CustomerProfile.cs` | `public` | `Marketplace.Domain` | класс `CustomerProfile` — профиль покупателя: nullable-поля `MiddleName`, `Email`, `Phone`, псевдоним `CustomerId`, рейтинг, `GetDisplayName()`, `GetEmail()`, `EnsureEmail()` и `TryNormalizeEmail()` |
 | `ContactRules.cs` | `public static` | `Marketplace.Domain` | статические правила контактов: `UnknownEmail`, `NormalizeEmail()` и `LooksLikeEmail()` |
 | `PremiumCustomer.cs` | `public` | `Marketplace.Domain` | наследник `PremiumCustomer : CustomerProfile` — `DiscountPercent` с проверкой `0..50` и `GetPremiumInfo()` через `base.GetDisplayName()` |
@@ -441,7 +442,7 @@ public class ProductInfoService
 ### Слои приложения
 
 - `Marketplace.Domain` — доменные сущности и бизнес-правила: `Product`, `DigitalProduct`, `GiftCard`, `PhysicalProduct`, `PromoProduct`, `Catalog`, `Cart`, `CartItem`, `CustomerProfile`, `ContactRules`, `PremiumCustomer`, `Discount`, `Money`, `PriceRules` и другие.
-- `Marketplace.Services` — сервисы приложения: `CheckoutService` считает суммы, `OrderNumberGenerator` выдаёт номера, `ReceiptService` собирает чек, `OrderService` безопасно работает с nullable-покупателем, `ProductTypeAnalyzer` и `ProductInfoService` анализируют типы товаров.
+- `Marketplace.Services` — сервисы приложения: `CheckoutService` считает суммы, `OrderNumberGenerator` выдаёт номера, `ReceiptService` собирает чек, `OrderService` безопасно работает с nullable-покупателем, `ProductStorage` хранит товары разных типов, `ProductTypeAnalyzer` и `ProductInfoService` анализируют типы товаров.
 - `Marketplace.DataAccess` — хранение товаров через `IProductRepository`; конкретная реализация — `FileProductRepository`.
 - `Marketplace.Presentation` — точка входа `Program`, печать `CatalogPrinter` и отчёты `CatalogReport`.
 
@@ -489,6 +490,7 @@ public class ProductInfoService
 | `ProductItem.PricePerUnit` | `int` | только для чтения, конструктор проверяет `>= 0` | София Попова |
 | `ProductItem.PurchaseDate` | `DateTime` | только для чтения, задаётся конструктором | София Попова |
 | `ProductItem.Total` | `int` | вычисляемая | София Попова |
+| `ProductStorage.Count` | `int` | только для чтения, увеличивается в `Add()` | Александр Лебедев |
 
 ### Виртуальные, переопределённые и скрытые члены
 
@@ -562,6 +564,7 @@ public class ProductInfoService
 33. `sealed`-класс `ProductTypeAnalyzer` нельзя наследовать, а `sealed override` в `GiftCard` запрещает дальнейшее переопределение `GetInfo()`.
 34. `ProductInfoService` печатает `PromoProduct` через базовую ссылку, поэтому скидка в общем отчёте не выводится — это ещё одна демонстрация различия `new` и `override`.
 35. LSP: цикл `foreach (Product product in products)` работает для всех товаров без `is`-проверок; проверки типа остаются только в аналитике `ProductTypeAnalyzer`.
+36. `ProductStorage`: `Add()` принимает пять товаров разных типов и возвращает `false` на шестом, `GetAt(-1)` и `GetAt(100)` возвращают `null`, `CountByType()` считает два цифровых, один физический и один акционный товар, а `FindDigitalByTitle("Учебник")` возвращает `DigitalProduct`, тогда как `FindDigitalByTitle("Кружка")` — `null`.
 
 ## Доказательство инкапсуляции
 
@@ -676,9 +679,38 @@ foreach (Product product in products)
 
 Этот цикл не знает о конкретных наследниках: для `DigitalProduct`, `PhysicalProduct` и `GiftCard` вызываются их `override`-версии, а для `PromoProduct` — базовая версия, потому что его метод скрыт через `new`.
 
+### ProductStorage: массив, `is` и `as`
+
+`ProductStorage` хранит товары в массиве `Product[]` фиксированной ёмкости и не использует коллекции из будущих занятий:
+
+1. `Add(Product product)` сначала проверяет `HasFreeSlot()`, затем записывает товар в массив и увеличивает `count`; при заполненном массиве возвращает `false`, не выбрасывая исключение.
+2. `GetAt(int index)` возвращает `null`, если `IsValidIndex(index)` ложно; проверка учитывает и отрицательные индексы, и границу `count`.
+3. `CountByType()` проходит только по добавленным элементам и считает `DigitalProduct`, `PhysicalProduct` и `PromoProduct` через `is`; `GiftCard` учитывается как цифровой товар, потому что наследуется от `DigitalProduct`.
+4. `FindDigitalByTitle()` приводит каждый элемент через `as` и проверяет результат на `null`; поэтому акционный товар не может быть ошибочно возвращён как цифровой.
+5. `ProductStorage` принимает наследников через upcast: в массив `Product[]` попадают `DigitalProduct`, `PhysicalProduct`, `PromoProduct` и `GiftCard`.
+
+| Проверка | Код | Результат |
+|---|---|---|
+| Добавление товара | `storage.Add(digital)` | `true`, `Count` увеличивается |
+| Переполнение | шестой `Add()` при ёмкости `5` | `false`, исключения нет |
+| Неверный индекс | `storage.GetAt(-1)` и `storage.GetAt(100)` | `null` |
+| Подсчёт типов | `storage.CountByType()` | `Цифровых: 2, Физических: 1, Акционных: 1` |
+| Цифровой товар | `storage.FindDigitalByTitle("Учебник")` | `DigitalProduct` |
+| Не цифровой товар | `storage.FindDigitalByTitle("Кружка")` | `null` |
+
+```csharp
+ProductStorage storage = new ProductStorage(5);
+
+foreach (Product product in products)
+    Console.WriteLine($"Add {product.GetType().Name}: {storage.Add(product)}");
+
+Console.WriteLine(storage.CountByType());
+Console.WriteLine(storage.FindDigitalByTitle("Учебник")?.GetType().Name ?? "null");
+```
+
 ### Вывод программы
 
-Фрагмент вывода, который подтверждает статические члены, наследование, полиморфизм, скрытие и проверки:
+Фрагмент вывода, который подтверждает статические члены, наследование, полиморфизм, скрытие, `ProductStorage` и проверки:
 
 ```text
 === Задание 5: статические члены ===
@@ -738,10 +770,24 @@ PhysicalProduct: #20 Стол — 1500 руб., Вес: 12,5 кг, Склад: A
 PromoProduct: #21 Кружка — 450 руб.
 GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 МБ, Номинал: 1000 руб.
 Всего товаров: 5
+
+ProductStorage:
+Add Product: True
+Add DigitalProduct: True
+Add PhysicalProduct: True
+Add PromoProduct: True
+Add GiftCard: True
+Count: 5
+CountByType: Цифровых: 2, Физических: 1, Акционных: 1
+GetAt(-1): null
+GetAt(100): null
+FindDigitalByTitle("Учебник"): DigitalProduct
+FindDigitalByTitle("Кружка"): null
+Add шестого: False
 Размер 0 отклонён: Размер файла должен быть больше нуля. (Parameter 'fileSizeMb')
 ```
 
-Попытки изменить `Product.Id`, `Product.CreatedAt`, `Product.CreatedCount`, `OrderNumberGenerator.LastNumber`, `const` `Product.MaxPrice` и `static readonly` `Product.CatalogStartedAt` не компилируются; коды ошибок `CS0200`, `CS0131`, `CS0198`, `CS0176`, `CS0122` и `CS0712` приведены в таблице выше. Блок «Задание 7» подтверждает виртуальные вызовы, переопределение, скрытие через `new`, `sealed`, безопасный downcast и полиморфную работу с массивом `Product[]`.
+Попытки изменить `Product.Id`, `Product.CreatedAt`, `Product.CreatedCount`, `OrderNumberGenerator.LastNumber`, `const` `Product.MaxPrice` и `static readonly` `Product.CatalogStartedAt` не компилируются; коды ошибок `CS0200`, `CS0131`, `CS0198`, `CS0176`, `CS0122` и `CS0712` приведены в таблице выше. Блок «Задание 7» подтверждает виртуальные вызовы, переопределение, скрытие через `new`, `sealed`, безопасный downcast, полиморфную работу с массивом `Product[]` и `ProductStorage` с проверками `is`/`as`.
 
 ## Распределение работы
 
@@ -772,14 +818,16 @@ GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 
 
 ### Александр Лебедев (участник 3)
 
-Александр реализовал хранилище товаров ProductStorage:
+Александр реализовал хранилище товаров `ProductStorage`:
 
-- создал класс ProductStorage с массивом Product[] фиксированной ёмкости и счётчиком добавленных товаров;
-- реализовал метод Add(Product product), который возвращает true при успешном добавлении и false, если места нет, не выбрасывая исключений;
-- реализовал метод GetAt(int index), возвращающий Product? — null при неверном индексе;
-- реализовал метод CountByType(), который подсчитывает цифровые, физические и акционные товары через проверку is и возвращает строку со статистикой;
-- реализовал метод FindDigitalByTitle(string title), который находит товар по названию и приводит его через as с проверкой на null;
-- добавил приватные методы HasFreeSlot() для проверки свободного места и IsValidIndex(int index) для валидации индекса.
+- создал класс `ProductStorage` с массивом `Product[]` фиксированной ёмкости и счётчиком добавленных товаров;
+- реализовал метод `Add(Product product)`, который возвращает `true` при успешном добавлении и `false`, если места нет, не выбрасывая исключений;
+- реализовал метод `GetAt(int index)`, возвращающий `Product?` — `null` при неверном индексе;
+- реализовал метод `CountByType()`, который подсчитывает цифровые, физические и акционные товары через проверку `is` и возвращает строку со статистикой;
+- реализовал метод `FindDigitalByTitle(string title)`, который находит товар по названию и приводит его через `as` с проверкой на `null`;
+- добавил приватные методы `HasFreeSlot()` для проверки свободного места и `IsValidIndex(int index)` для валидации индекса.
+
+Код собирается и запускается; в сценарии задания 7 хранилище принимает пять товаров, корректно считает типы и возвращает `false` при переполнении.
 
 ### София Попова (участник 4, лидер группы)
 
@@ -788,7 +836,7 @@ GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 
 - создала `GiftCard : DigitalProduct` с номиналом и `sealed override GetInfo()`, который вызывает `base.GetInfo()`;
 - реализовала `sealed class ProductTypeAnalyzer` с методами `GetTypeName()`, `Describe()`, `IsDigital()` и `AsDigital()`;
 - реализовала `ProductInfoService.BuildCatalogReport()` с приватными `BuildLine()` и `CountTotal()`;
-- добавила в `Program` сценарий задания 7: полиморфный массив `Product[]`, `GiftCard`, сравнение `promo.GetInfo()` и `((Product)promo).GetInfo()`, проверки `is`, `as`, `GetType()` и `switch`;
+- добавила в `Program` сценарий задания 7: полиморфный массив `Product[]`, `GiftCard`, сравнение `promo.GetInfo()` и `((Product)promo).GetInfo()`, проверки `is`, `as`, `GetType()`, `switch` и демонстрацию `ProductStorage`;
 - адаптировала старые сценарии под новый `Product.Price` типа `decimal` и `init`-свойства наследников;
 - обновила `README`: исходный текст задания 7, структуру проекта, таблицу свойств, доказательство инкапсуляции, вывод программы, выводы и распределение работы.
 
@@ -807,6 +855,8 @@ GiftCard: #22 Подарочная карта — 1000 руб., Размер: 1 
 **LSP проверяется одним циклом.** Цикл `foreach (Product product in products)` печатает все товары без `is`-проверок и без приведения к конкретным типам. Для `override`-наследников подстановка работает корректно; пример `PromoProduct` показывает, что скрытый метод нарушает ожидания полиморфного кода и поэтому не должен использоваться там, где нужна единая точка вызова.
 
 **Проверки предметной области остаются в силе.** `EnsureFileSize` отклоняет нулевой и отрицательный размер файла, `EnsureWeight` — неположительный вес, `EnsureDiscount` — скидку вне диапазона `0..50`. После исправления `DigitalProduct` положительный размер `12` принимается, а `0` отклоняется, что подтверждает вывод программы.
+
+**`ProductStorage` соединяет полиморфизм и анализ типов.** Массив `Product[]` принимает любой товар через upcast, а `Add()` не падает при переполнении и возвращает `false`. `GetAt()` защищает от неверных индексов, `CountByType()` использует `is`, а `FindDigitalByTitle()` — `as` с проверкой на `null`. При этом `GiftCard` корректно считается цифровым товаром, потому что наследуется от `DigitalProduct`, а `PromoProduct` не попадает в результат поиска цифрового товара.
 
 **Итог.** В проекте появились виртуальные методы, переопределение с `base`, скрытие через `new`, `sealed`, безопасные `is`/`as`-преобразования, `GetType()` и `switch` по типу. Сборка проходит без ошибок и предупреждений, а программа демонстрирует полиморфизм, разницу между `override` и `new` и работу с массивом товаров разных типов.
 
